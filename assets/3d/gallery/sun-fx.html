@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dyson Sun: before / after space-fx</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #030109; color: #e9e3ff; font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 16px 20px 6px; } h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 0; color: #a99fd0; max-width: 70ch; }
+  .row { display: flex; gap: 16px; justify-content: center; padding: 12px; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; } canvas { width: min(42vw, 405px); aspect-ratio: 9/16; border-radius: 10px; display: block; background: #030109; }
+  figcaption { margin-top: 6px; font-weight: 600; } figcaption span { font-weight: 400; color: #a99fd0; }
+  .bar { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 4px 12px 16px; flex-wrap: wrap; }
+  button { background: #2a1960; color: #fff; border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  input[type=range] { width: min(60vw, 420px); } #det { font-family: ui-monospace, monospace; }
+</style>
+<script type="importmap">{ "imports": {
+  "three": "./fx/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "postprocessing": "./fx/postprocessing.js",
+  "@takram/three-geospatial": "./fx/takram-geospatial.js"
+} }</script>
+</head><body>
+<header><h1>Dyson Sun: before and after space-fx</h1>
+<p>Left: the reel's code as it is. Right: the same Sun, swarm and face, plus a boiling cel-shaded surface, god rays through the panels, bloom, lit metal panels, orbit trails, shader stars, grain and ACES tone mapping. Both are drawn from t only.</p></header>
+<div class="row">
+  <figure><canvas id="a" width="540" height="960"></canvas><figcaption>Before <span>dyson-reel today</span></figcaption></figure>
+  <figure><canvas id="b" width="540" height="960"></canvas><figcaption>After <span>space-fx</span></figcaption></figure>
+</div>
+<div class="bar"><button id="play">Pause</button><input id="scrub" type="range" min="0" max="12" step="0.01" value="0"><span id="tt">0.00 s</span>
+<button id="check">Check determinism</button><span id="det"></span></div>
+<script type="module">
+import * as THREE from "three";
+import { ELEMENTS } from "./props.js";
+import { Stars } from "./fx/pmndrs-vanilla.js";
+import { makePost, sunMaterial, orbitTrail, seeded, pixelHash } from "./fx/fx.js";
+
+const W = 540, H = 960, LOOP = 12;
+const swarmEl = ELEMENTS.find((e) => e.id === "swarm");
+function camAt(cam, t) { const k = (t % LOOP) / LOOP, e = k * k * (3 - 2 * k); cam.position.set(0.35 - 0.7 * e, 0.55 + 0.25 * e, 6.4 - 1.5 * e); cam.lookAt(0, 0.05, 0); }
+
+// ---- before: the reel's own Sun + swarm ----
+const rA = new THREE.WebGLRenderer({ canvas: document.getElementById("a"), antialias: true, preserveDrawingBuffer: true });
+rA.setPixelRatio(1); rA.setSize(W, H, false); rA.outputColorSpace = THREE.SRGBColorSpace;
+const sA = new THREE.Scene(); sA.background = new THREE.Color(0x030109);
+sA.add(new THREE.HemisphereLight(0xffffff, 0x5a3f8a, 1.4)); const dA = new THREE.DirectionalLight(0xffffff, 1.6); dA.position.set(3, 5, 6); sA.add(dA);
+const cA = new THREE.PerspectiveCamera(46, W / H, 0.1, 400);
+const before = swarmEl.make(); sA.add(before);
+
+// ---- after: same objects, upgraded ----
+const rB = new THREE.WebGLRenderer({ canvas: document.getElementById("b"), antialias: false, preserveDrawingBuffer: true });
+rB.setPixelRatio(1); rB.setSize(W, H, false); rB.outputColorSpace = THREE.SRGBColorSpace;
+const sB = new THREE.Scene(); sB.background = new THREE.Color(0x030109);
+const cB = new THREE.PerspectiveCamera(46, W / H, 0.1, 400);
+const after = swarmEl.make(); sB.add(after);
+const sunMat = sunMaterial({ bands: 4 });
+let sunMesh = null;
+after.traverse((o) => {
+  if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.color.getHex() === 0xffc94d) { o.material = sunMat; sunMesh = o; }
+  if (o.isSprite && o.material.blending === THREE.AdditiveBlending) o.visible = false; // glow + ray sprites: bloom and god rays do this now
+  if (o.isInstancedMesh && o.material?.isMeshToonMaterial) o.material = new THREE.MeshStandardMaterial({ color: 0xffd36b, metalness: 0.85, roughness: 0.32, emissive: 0x3a1a00 });
+});
+sB.add(new THREE.AmbientLight(0x6a55a8, 0.35));
+sB.add(new THREE.PointLight(0xffd9a0, 60, 0, 1.6));
+const rim = new THREE.DirectionalLight(0x9db8ff, 0.6); rim.position.set(-4, 3, -5); sB.add(rim);
+const RINGS = [[1.55, 0.25, 0.1, 0.55], [1.75, -0.5, 0.35, -0.45], [1.95, 1.0, -0.2, 0.38], [2.15, -1.15, -0.6, -0.32], [1.65, 1.45, 0.8, 0.5], [2.3, 0.6, 1.2, 0.28]];
+const trails = RINGS.map(([r, tx, tz, sp]) => orbitTrail({ radius: r, euler: new THREE.Euler(tx, 0, tz), width: 0.012, opacity: 0.35, speed: 0.05 * Math.sign(sp), res: new THREE.Vector2(W, H) }));
+trails.forEach((m) => sB.add(m));
+const stars = seeded(7, () => new Stars({ radius: 60, depth: 40, count: 4000, factor: 3, saturation: 0.2, fade: true }));
+sB.add(stars);
+const post = makePost(rB, sB, cB, { sun: sunMesh });
+post.setSize(W, H);
+
+function renderAt(t) {
+  camAt(cA, t); camAt(cB, t);
+  before.userData.update(t); rA.render(sA, cA);
+  after.userData.update(t); sunMat.userData.update(t); trails.forEach((m) => m.userData.update(t));
+  stars.material.uniforms.time.value = t;
+  post.render(t);
+}
+
+let t = 0, playing = true, last = performance.now();
+const scrub = document.getElementById("scrub"), tt = document.getElementById("tt"), playBtn = document.getElementById("play");
+playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play"; last = performance.now(); };
+scrub.oninput = () => { t = +scrub.value; playing = false; playBtn.textContent = "Play"; renderAt(t); tt.textContent = t.toFixed(2) + " s"; };
+function loop(now) { if (playing) { t = (t + (now - last) / 1000) % LOOP; scrub.value = t; tt.textContent = t.toFixed(2) + " s"; renderAt(t); } last = now; requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// same t -> same pixels, whatever was drawn before
+document.getElementById("check").onclick = () => {
+  const gl = rB.getContext(), out = [];
+  renderAt(3.2); out.push(pixelHash(gl)); renderAt(9.7); renderAt(0.4); renderAt(3.2); out.push(pixelHash(gl)); renderAt(3.2); out.push(pixelHash(gl));
+  const ok = out.every((h) => h === out[0]);
+  document.getElementById("det").textContent = (ok ? "PASS " : "FAIL ") + out.join(" / ");
+  window.__det = { ok, out }; renderAt(t);
+};
+window.__renderAt = renderAt;
+</script>
+</body></html>

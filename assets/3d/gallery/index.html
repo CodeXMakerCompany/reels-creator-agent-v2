@@ -1,0 +1,300 @@
+<title>3D Elements Gallery</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  /* Layout: one quiet header, then a dense grid of live viewports grouped by reel; the props are the only colour. */
+  :root {
+    color-scheme: dark;
+    --space: #030109;      /* the reels' sky */
+    --panel: #0b0715;
+    --line: #221a35;
+    --ink: #ece6f7;
+    --muted: #9a8fb3;
+    --cyan: #00ddf7;       /* the reels' accent cyan */
+    --pink: #ff8fb8;
+    --f-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --f-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  [hidden] { display: none !important; }
+  html, body { background: var(--space); color: var(--ink); }
+  body { font: 14px/1.5 var(--f-body); }
+  .wrap { max-width: 1440px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  header { display: grid; gap: 8px; max-width: 70ch; margin-bottom: 28px; }
+  .eyebrow { font: 500 11px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); }
+  h1 { font: 700 clamp(28px, 4vw, 40px)/1.05 var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); }
+  header p b { color: var(--ink); font-weight: 500; }
+  section { margin-top: 36px; }
+  h2 { font: 700 18px/1.2 var(--f-display); margin: 0 0 12px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h2 small { font: 400 12px var(--f-mono); color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .view { aspect-ratio: 4 / 3; max-width: 100%; background: var(--space); position: relative; cursor: grab; display: grid; place-items: center; }
+  .view:active { cursor: grabbing; }
+  .view .status { font: 400 12px var(--f-mono); color: var(--muted); }
+  .meta { padding: 10px 12px 12px; display: grid; gap: 4px; border-top: 1px solid var(--line); min-width: 0; }
+  .meta h3 { font: 500 15px/1.25 var(--f-display); margin: 0; }
+  .src { font: 400 11px/1.45 var(--f-mono); color: var(--muted); overflow-wrap: anywhere; }
+  .src b { color: var(--pink); font-weight: 400; }
+  .note { font-size: 12.5px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+  label.ctl { display: inline-flex; align-items: center; gap: 6px; font: 400 12px var(--f-mono); color: var(--muted); }
+  select, button { font: 500 12px var(--f-body); color: var(--ink); background: #150e24; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  button { cursor: pointer; }
+  button:hover, select:hover { border-color: #3a2d5a; }
+  button:focus-visible, select:focus-visible, .view:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .zoom { margin-left: auto; }
+  #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+  /* close-up */
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(3, 1, 9, 0.92); display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .sheet { width: min(1100px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; max-height: 100%; }
+  .sheet .view { aspect-ratio: auto; height: min(68vh, 720px); }
+  .sheet .meta { grid-template-columns: 1fr auto; align-items: start; }
+  .sheet .meta > div { display: grid; gap: 4px; min-width: 0; }
+  .err { color: var(--pink); }
+  .fx2d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .fxbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .fxbar button[aria-pressed="true"] { background: #2a1960; border-color: var(--cyan); }
+</style>
+
+<canvas id="gl"></canvas>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Codexmaker science reels · Three.js r187</span>
+    <h1>3D Elements Gallery</h1>
+    <p>Every element here is built by the reels' own <b>space.js</b> code, copied without changes to geometry, colour or outline. <b>Drag</b> a viewport to orbit it. <b>Close-up</b> opens a large view where the scroll wheel or a pinch zooms in.</p>
+    <div class="fxbar"><button id="fx" aria-pressed="true">Effects: on</button><span class="src">space-fx: boiling cel stars, god rays, bloom, rim light, round glowing stars, planet atmospheres, starfield, grain. Hand-made pass: ink lines that boil on twos, shadow hatching, paper grain, panel lines on machines, clouds on planets (not on the chibi or Nova). Off = the reels' code as it is.</span></div>
+  </header>
+  <main id="sections"></main>
+</div>
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <div class="view" id="m-view" tabindex="0"></div>
+    <div class="meta"><div><h3 id="m-title"></h3><div class="src" id="m-src"></div><div class="row" id="m-ctl"></div></div><button id="m-close">Close</button></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./fx/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "postprocessing": "./fx/postprocessing.js",
+  "@takram/three-geospatial": "./fx/takram-geospatial.js"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { ELEMENTS, GROUPS, loadChibi } from "./props.js";
+import { makePost } from "./fx/fx.js";
+import { upgrade } from "./fx/upgrade.js";
+import { handmade, HANDMADE, setHandmadeRes } from "./fx/handmade.js";
+import { MACHINES_V2, upgradeRoman } from "./fx/machines.js";
+import { upgradeCelestial, CELESTIAL_IDS } from "./fx/celestial.js";
+
+// ---------- space-fx: second renderer, post stack per card, copied into a 2D canvas on the card ----------
+let FX = true;
+const FW = 480, FH = 360;
+const fxR = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
+fxR.setPixelRatio(1); fxR.setSize(FW, FH, false); fxR.outputColorSpace = THREE.SRGBColorSpace;
+const fxBtn = document.getElementById("fx");
+fxBtn.addEventListener("click", () => { FX = !FX; fxBtn.setAttribute("aria-pressed", String(FX)); fxBtn.textContent = FX ? "Effects: on" : "Effects: off"; for (const c of cards) if (c.fx2d) c.fx2d.hidden = !FX; });
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+const SPACE = new THREE.Color(0x030109);
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+// ---------- cards ----------
+const host = document.getElementById("sections");
+const cards = [];
+for (const [gid, gname] of Object.entries(GROUPS)) {
+  const items = ELEMENTS.filter((e) => e.group === gid);
+  if (!items.length) continue;
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${gname} <small>${items.length} element${items.length > 1 ? "s" : ""}</small></h2><div class="grid"></div>`;
+  host.appendChild(sec);
+  for (const el of items) {
+    const card = document.createElement("article"); card.className = "card";
+    const file = el.src.split("/").slice(-4).join("/");
+    card.innerHTML = `<div class="view" tabindex="0" aria-label="${el.name}, drag to orbit"><span class="status">${el.chibi ? "Loading 15 MB model…" : ""}</span></div>
+      <div class="meta"><h3>${el.name}</h3>
+      <div class="src" title="${el.src}"><b>${el.fn}</b><br>${el.src}</div>
+      ${el.also ? `<div class="note">Also in: ${el.also}</div>` : ""}
+      ${el.note ? `<div class="note">${el.note}</div>` : ""}
+      <div class="row"><span class="ctls row" style="margin:0"></span><button class="zoom">Close-up</button></div></div>`;
+    sec.querySelector(".grid").appendChild(card);
+    const c = { el, card, view: card.querySelector(".view"), ctls: card.querySelector(".ctls"), ready: false };
+    card.querySelector(".zoom").addEventListener("click", () => openModal(c));
+    cards.push(c);
+  }
+}
+
+function makeScene(el) {
+  const scene = new THREE.Scene();
+  scene.environment = envTex; scene.environmentIntensity = el.chibi ? 0.6 : 0.22;
+  scene.add(new THREE.HemisphereLight(0xffe6f4, 0x1a0b2a, 1.1));
+  const key = new THREE.DirectionalLight(0xfff1e0, el.chibi ? 2.2 : 2.4); key.position.set(-6, 10, 8); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x9fe9ff, el.chibi ? 0.9 : 0.8); rim.position.set(8, 2, -8); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xfff4fa, 0.8); scene.add(fill, fill.target);
+  return { scene, fill };
+}
+function makeCam(el, dom, zoom) {
+  const cam = new THREE.PerspectiveCamera(40, 4 / 3, 0.02, 800);
+  cam.position.fromArray(el.cam);
+  const ctl = new OrbitControls(cam, dom);
+  ctl.target.fromArray(el.target);
+  ctl.enableDamping = true; ctl.enablePan = false; ctl.enableZoom = zoom;
+  ctl.autoRotate = !reduce; ctl.autoRotateSpeed = el.sky ? 0.4 : 1.2;
+  if (el.sky) { ctl.rotateSpeed = -0.4; }
+  ctl.update();
+  if (!zoom) dom.style.touchAction = "pan-y"; // let phones scroll past the grid
+  return { cam, ctl };
+}
+
+async function build(c) {
+  if (c.building) return; c.building = true;
+  const el = c.el;
+  try {
+    const { scene, fill } = makeScene(el);
+    c.scene = scene; c.fill = fill;
+    if (el.chibi) {
+      const ch = await loadChibi("chibi/");
+      c.root = ch.root; c.mixer = ch.mixer;
+      el.target = [0, ch.height * 0.52, 0]; el.cam = [0, ch.height * 0.7, ch.height * 2.4]; // frame her by her measured height
+      addSelect(c, "Clip", ch.clips, "Idle", (v) => ch.play(v));
+      addSelect(c, "Face", ch.faces, "idle", (v) => ch.setFace(v));
+    } else {
+      c.root = el.make();
+      for (const k of el.controls || []) addSelect(c, k.label, k.options, k.options[0], (v) => k.set(c.root, v));
+    }
+    scene.add(c.root);
+    if (c.root.userData.background) scene.background = c.root.userData.background;
+    // fx twin: same element built again by the reel code, then upgraded
+    const fx = makeScene(el);
+    c.fxScene = fx.scene; c.fxFill = fx.fill; fx.scene.background = SPACE.clone();
+    c.fxScene.environmentIntensity *= 0.8;
+    const v2 = MACHINES_V2[el.id] ? MACHINES_V2[el.id]() : el.id === "roman" ? upgradeRoman(el.make()) : null; // machines v2
+    let raw = v2 || (el.chibi ? null : el.make());
+    if (raw && CELESTIAL_IDS.has(el.id)) raw = upgradeCelestial(raw, el.id); // celestial v2
+    c.fxRoot = el.chibi ? null : upgrade(raw, el); // the chibi keeps its scene; it only gets the post stack
+    if (c.fxRoot && HANDMADE[el.id] !== null) handmade(c.fxRoot, HANDMADE[el.id] || {}); // hand-made pass (not on the chibi or Nova)
+    if (c.fxRoot) fx.scene.add(c.fxRoot);
+    c.fx2d = document.createElement("canvas"); c.fx2d.className = "fx2d"; c.fx2d.width = FW; c.fx2d.height = FH; c.fx2d.hidden = !FX;
+    c.view.appendChild(c.fx2d); c.ctx = c.fx2d.getContext("2d");
+    Object.assign(c, makeCam(el, c.view, false));
+    c.view.querySelector(".status").textContent = "";
+    c.ready = true;
+  } catch (e) {
+    console.error(el.id, e);
+    c.view.querySelector(".status").innerHTML = `<span class="err">Could not build: ${e.message}</span>`;
+  }
+}
+function addSelect(c, label, options, value, onChange) {
+  const id = `sel-${c.el.id}-${label.toLowerCase()}`;
+  const lab = document.createElement("label"); lab.className = "ctl"; lab.htmlFor = id; lab.textContent = label;
+  const sel = document.createElement("select"); sel.id = id;
+  for (const o of options) sel.add(new Option(o.replace(/_/g, " "), o));
+  sel.value = value; sel.addEventListener("change", () => onChange(sel.value));
+  lab.appendChild(sel); c.ctls.appendChild(lab);
+}
+
+const io = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { const c = cards.find((k) => k.view === e.target); build(c); io.unobserve(e.target); } }, { rootMargin: "300px" });
+cards.forEach((c) => io.observe(c.view));
+
+// ---------- close-up ----------
+const modal = document.getElementById("modal"), mView = document.getElementById("m-view");
+let open = null;
+function openModal(c) {
+  if (!c.ready) { build(c); return; }
+  document.getElementById("m-title").textContent = c.el.name;
+  document.getElementById("m-src").innerHTML = `<b>${c.el.fn}</b><br>${c.el.src}`;
+  document.getElementById("m-ctl").appendChild(c.ctls);
+  const m = makeCam(c.el, mView, true);
+  m.cam.position.copy(c.cam.position); m.ctl.target.copy(c.ctl.target); m.ctl.update();
+  open = { c, ...m };
+  modal.hidden = false; mView.focus();
+}
+function closeModal() {
+  if (!open) return;
+  if (open.post) { open.post.composer.dispose(); fxR.setSize(FW, FH, false); }
+  open.cv?.remove();
+  open.ctl.dispose();
+  open.c.card.querySelector(".row").prepend(open.c.ctls);
+  open = null; modal.hidden = true;
+}
+document.getElementById("m-close").addEventListener("click", closeModal);
+modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+// ---------- one renderer, many viewports ----------
+const clock = new THREE.Clock();
+let t = 0;
+function draw(c, cam, ctl, rect, H) {
+  const w = rect.width, h = rect.height;
+  if (rect.bottom < 0 || rect.top > H || w < 2 || h < 2) return;
+  renderer.setViewport(rect.left, H - rect.bottom, w, h);
+  renderer.setScissor(rect.left, H - rect.bottom, w, h);
+  cam.aspect = w / h; cam.updateProjectionMatrix();
+  ctl.update();
+  c.fill.position.copy(cam.position).add(new THREE.Vector3(0, 1.5, 0)); c.fill.target.position.copy(ctl.target); c.fill.target.updateMatrixWorld();
+  c.root.userData.update?.(t, cam);
+  renderer.setClearColor(SPACE, 1); renderer.clear();
+  renderer.render(c.scene, cam);
+}
+function drawFx(c, cam, ctl, ctx, w, h, post) {
+  cam.aspect = w / h; cam.updateProjectionMatrix(); ctl.update();
+  const fill = c.fxRoot ? c.fxFill : c.fill, root = c.fxRoot || c.root;
+  fill.position.copy(cam.position).add(new THREE.Vector3(0, 1.5, 0)); fill.target.position.copy(ctl.target); fill.target.updateMatrixWorld();
+  root.userData.update?.(t, cam);
+  setHandmadeRes(h);
+  post.render(t);
+  ctx.drawImage(fxR.domElement, 0, 0, w, h);
+}
+function cardPost(c) { return c.post ||= makePost(fxR, c.fxRoot ? c.fxScene : c.scene, c.cam, { sun: c.fxRoot?.userData.sun || null }); }
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.1); t += dt;
+  const W = innerWidth, H = innerHeight;
+  const size = renderer.getSize(new THREE.Vector2());
+  if (size.x !== W || size.y !== H) renderer.setSize(W, H, false);
+  renderer.setScissorTest(false); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.setScissorTest(true);
+  if (open) {
+    open.c.mixer?.update(dt);
+    if (FX && open.c.fx2d) {
+      const r = mView.getBoundingClientRect(), w = Math.round(Math.min(r.width, 1280)), h = Math.round(w * r.height / r.width);
+      if (!open.cv || open.cv.width !== w || open.cv.height !== h) {
+        open.cv?.remove(); open.post?.composer.dispose();
+        open.cv = document.createElement("canvas"); open.cv.className = "fx2d"; open.cv.width = w; open.cv.height = h; mView.appendChild(open.cv);
+        fxR.setSize(w, h, false);
+        open.post = makePost(fxR, open.c.fxRoot ? open.c.fxScene : open.c.scene, open.cam, { sun: open.c.fxRoot?.userData.sun || null });
+        open.post.setSize(w, h);
+      }
+      open.cv.hidden = false;
+      drawFx(open.c, open.cam, open.ctl, open.cv.getContext("2d"), w, h, open.post);
+    } else {
+      if (open.cv) open.cv.hidden = true;
+      draw(open.c, open.cam, open.ctl, mView.getBoundingClientRect(), H);
+    }
+  } else {
+    for (const c of cards) {
+      if (!c.ready) continue;
+      const r = c.view.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > H) continue;
+      c.mixer?.update(dt);
+      if (FX) { const post = cardPost(c); if (fxR.getSize(new THREE.Vector2()).x !== FW) fxR.setSize(FW, FH, false); drawFx(c, c.cam, c.ctl, c.ctx, FW, FH, post); }
+      else draw(c, c.cam, c.ctl, r, H);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__gallery = { cards };
+</script>
