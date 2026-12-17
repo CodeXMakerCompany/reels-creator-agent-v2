@@ -92,3 +92,8 @@ clientes/<cliente>/
 ```
 
 Herramientas compartidas: `scripts/` (fish.py voz, refs.py referencias, poster*.py miniaturas), `docs/` (guía de copy, esquema de Airtable, subida a Drive), `.env` (claves; nunca se imprime).
+
+Agentes y skills del proyecto (todas las rutas son relativas a la raíz de este repo):
+
+- `.claude/agents/`: `lore-script-master`, `juez-ideas`, `social-media-agent`.
+- `.claude/skills/`: `guion-short` (ideas y guion), `science-reel` (construir el video), `reel-instagram`, `reel-tiktok`, `reel-facebook`, `short-youtube`, `post-threads` (captions por red) y `pulir-copy` (pasada final de copy).

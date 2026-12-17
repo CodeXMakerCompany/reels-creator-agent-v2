@@ -1,0 +1,21 @@
+# Allowlist: only the agent itself goes to git.
+# Everything is ignored, then the agent's files are let back in.
+/*
+
+!/.gitignore
+!/CLAUDE.md
+!/.claude/
+!/scripts/
+!/docs/
+
+# Inside .claude, keep only agents and skills (no local settings).
+/.claude/*
+!/.claude/agents/
+!/.claude/skills/
+
+# Never upload, even if it ends up inside an allowed folder.
+.env
+.env.*
+*.local.json
+__pycache__/
+*.pyc
